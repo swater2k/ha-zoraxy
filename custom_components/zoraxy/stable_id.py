@@ -12,7 +12,13 @@ ist. Bestehende Entitäten behalten ihre ID aus der Registry.
 
 from __future__ import annotations
 
-from homeassistant.helpers.entity import UNDEFINED
+try:
+    # Ab Home Assistant 2026.12 ist der Sentinel ``Undefined``; ``UNDEFINED``
+    # gibt es nur noch als veralteten Alias in ``helpers.typing`` (bis 2027.12),
+    # aus ``helpers.entity`` gar nicht mehr.
+    from homeassistant.helpers.typing import Undefined as _UNDEFINED
+except ImportError:  # Home Assistant vor 2026.12
+    from homeassistant.helpers.typing import UNDEFINED as _UNDEFINED
 from homeassistant.util import slugify
 
 
@@ -30,7 +36,7 @@ class StableEntityIdMixin:
         if platform is None:
             return None
         name = self.name  # type: ignore[attr-defined]
-        if name is UNDEFINED or not name:
+        if name is _UNDEFINED or not name:
             return None
         object_id = slugify(f"{self._id_prefix} {name}".strip())
         return f"{platform.domain}.{object_id}" if object_id else None
