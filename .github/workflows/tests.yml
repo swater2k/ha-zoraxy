@@ -18,5 +18,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -r requirements_test.txt ruff
+      # Home Assistant legt die passende Version von habluetooth fest. pip beachtet das nicht.
+      - run: |
+          constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          pip install habluetooth -c "$constraints"
       - run: ruff check custom_components tests
       - run: pytest -q
