@@ -10,8 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.13 testet gegen die älteste unterstützte HA-Version (2026.2),
-        # 3.14 gegen die aktuelle.
+        # 3.13: älteste HA-Version (2026.2). 3.14: aktuelle HA-Version.
         python-version: ["3.13", "3.14"]
     steps:
       - uses: actions/checkout@v5

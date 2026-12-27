@@ -1,5 +1,3 @@
-"""Buttons (nur wenn in den Optionen freigegeben)."""
-
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
@@ -25,8 +23,6 @@ async def async_setup_entry(
 
 
 class RenewCertificates(ZoraxyEntity, ButtonEntity):
-    """Stößt die ACME-Erneuerung aller für Auto-Renew eingetragenen Domains an."""
-
     _attr_translation_key = "renew_certificates"
 
     def __init__(self, coordinator: ZoraxyCoordinator, entry: ZoraxyConfigEntry) -> None:

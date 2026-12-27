@@ -1,5 +1,3 @@
-"""Binärsensoren."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -36,7 +34,7 @@ async def async_setup_entry(
 
     def _host_entities(domain: str) -> list[BinarySensorEntity]:
         entities: list[BinarySensorEntity] = [HostOnline(coordinator, entry, domain)]
-        # Mit freigegebener Steuerung übernimmt der Schalter diese Rolle.
+        # Wenn die Steuerung an ist, ersetzt ein Schalter diesen Sensor.
         if not option_enabled(entry, CONF_CONTROL_HOSTS):
             entities.append(HostEnabled(coordinator, entry, domain))
         return entities
@@ -85,8 +83,6 @@ class ProxyRunning(ZoraxyEntity, BinarySensorEntity):
 
 
 class HostOnline(ZoraxyHostEntity, BinarySensorEntity):
-    """Ergebnis des Zoraxy-Uptime-Monitors für den Upstream dieses Hosts."""
-
     _attr_translation_key = "upstream_online"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
 
@@ -95,7 +91,7 @@ class HostOnline(ZoraxyHostEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        # Deaktivierte Hosts oder abgeschalteter Monitor liefern keine Daten.
+        # Zoraxy liefert keine Daten für deaktivierte Hosts oder bei ausgeschaltetem Monitor.
         uptime = self.coordinator.data.uptime.get(self.domain)
         return super().available and uptime is not None and uptime.online is not None
 
@@ -162,7 +158,7 @@ class AccessListActive(ZoraxyEntity, BinarySensorEntity):
 
 
 def access_attributes(rule: dict[str, Any], kind: str) -> dict[str, Any]:
-    """IP- und Länderlisten einer Zugriffsregel (Zoraxy schreibt „Contry“ falsch)."""
+    """Der Schreibfehler „Contry“ kommt von Zoraxy."""
     if kind == "blacklist":
         ips = rule.get("BlackListIP") or {}
         countries = rule.get("BlackListContryCode") or rule.get("BlackListCountryCode") or {}

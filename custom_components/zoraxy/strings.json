@@ -11,7 +11,7 @@
           "verify_ssl": "Verify SSL certificate"
         },
         "data_description": {
-          "url": "Address of the Zoraxy web interface, for example {example_url}. Without a scheme, http and port 8000 are assumed.",
+          "url": "Address of the Zoraxy web interface, for example {example_url}. Without a scheme, the integration uses http and port 8000.",
           "username": "Zoraxy admin user. Zoraxy has no restricted roles, so the integration has full access.",
           "password": "Stored in the config entry and hidden in diagnostics.",
           "verify_ssl": "Only relevant for https. Turn off for self-signed certificates."
@@ -35,7 +35,7 @@
           "verify_ssl": "Verify SSL certificate"
         },
         "data_description": {
-          "url": "Address of the Zoraxy web interface, for example {example_url}. Without a scheme, http and port 8000 are assumed.",
+          "url": "Address of the Zoraxy web interface, for example {example_url}. Without a scheme, the integration uses http and port 8000.",
           "username": "Zoraxy admin user. Zoraxy has no restricted roles, so the integration has full access.",
           "password": "Stored in the config entry and hidden in diagnostics.",
           "verify_ssl": "Only relevant for https. Turn off for self-signed certificates."
@@ -71,10 +71,10 @@
           "control_certificates": "Control: certificates"
         },
         "data_description": {
-          "scan_interval": "How often hosts, statistics and certificates are read.",
-          "uptime_interval": "How often the uptime monitor is read. Zoraxy checks upstreams every 5 minutes and returns a whole day of history, so polling more often only costs traffic.",
+          "scan_interval": "Time between two polls of hosts, statistics and certificates.",
+          "uptime_interval": "Time between two polls of the uptime monitor. Zoraxy checks upstreams every 5 minutes. A shorter time only causes more traffic.",
           "control_hosts": "One switch per proxy host to enable or disable it.",
-          "control_proxy": "A switch that stops or starts the whole reverse proxy – all hosts at once.",
+          "control_proxy": "A switch that stops or starts the full reverse proxy with all hosts.",
           "control_access": "Switches for blacklist and whitelist per access rule, plus the actions block IP and unblock IP.",
           "control_streams": "One switch per TCP/UDP stream proxy.",
           "control_redirects": "One switch per redirect rule.",
@@ -197,13 +197,13 @@
   },
   "exceptions": {
     "control_disabled": {
-      "message": "This action is turned off in the options of {title}."
+      "message": "This action is off in the options of {title}."
     },
     "entry_not_found": {
       "message": "Zoraxy entry not found or not loaded."
     },
     "entry_ambiguous": {
-      "message": "Several Zoraxy instances are configured, choose one."
+      "message": "There is more than one Zoraxy instance. Select one."
     },
     "rule_not_found": {
       "message": "Access rule {rule} not found."
@@ -212,11 +212,11 @@
   "services": {
     "block_ip": {
       "name": "Block IP",
-      "description": "Adds an address to the blacklist of an access rule. The blacklist of the rule must be enabled to take effect.",
+      "description": "Adds an address to the blacklist of an access rule. The block has an effect only if the blacklist of the rule is on.",
       "fields": {
         "config_entry_id": {
           "name": "Zoraxy instance",
-          "description": "Only needed if several instances are configured."
+          "description": "Necessary only if you have more than one instance."
         },
         "ip": {
           "name": "IP address",
@@ -238,7 +238,7 @@
       "fields": {
         "config_entry_id": {
           "name": "Zoraxy instance",
-          "description": "Only needed if several instances are configured."
+          "description": "Necessary only if you have more than one instance."
         },
         "ip": {
           "name": "IP address",

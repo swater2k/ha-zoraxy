@@ -1,5 +1,3 @@
-"""Schalter (nur wenn in den Optionen freigegeben)."""
-
 from __future__ import annotations
 
 from collections.abc import Awaitable
@@ -81,7 +79,7 @@ async def async_setup_entry(
 
 
 class ProxySwitch(ZoraxyEntity, SwitchEntity):
-    """Schaltet den gesamten Reverse Proxy – alle Hosts auf einmal."""
+    """Schaltet den ganzen Reverse Proxy und damit alle Hosts."""
 
     _attr_translation_key = "proxy"
 
@@ -113,7 +111,7 @@ class HostSwitch(ZoraxyHostEntity, SwitchEntity):
         await run_and_refresh(
             self.coordinator, self.coordinator.client.set_host_enabled(self.domain, enabled)
         )
-        # Nach dem Einschalten soll der Online-Status nicht 5 Minuten hinterherhängen.
+        # Ohne diesen Schritt ist der Online-Status bis zu 5 Minuten alt.
         self.coordinator.force_uptime_refresh()
 
     async def async_turn_on(self, **kwargs: Any) -> None:

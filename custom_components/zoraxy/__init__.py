@@ -1,5 +1,3 @@
-"""Zoraxy-Integration für Home Assistant."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -60,12 +58,11 @@ type ZoraxyConfigEntry = ConfigEntry[ZoraxyRuntimeData]
 def build_client(
     hass: HomeAssistant, data: dict, auto_cleanup: bool = True
 ) -> tuple[ZoraxyClient, aiohttp.ClientSession]:
-    """Eigene Session je Eintrag: Zoraxy arbeitet mit Session-Cookies.
+    """Jeder Eintrag braucht eine eigene Session, weil Zoraxy Session-Cookies nutzt.
 
-    ``unsafe=True`` erlaubt Cookies auch für IP-Adressen, sonst verwirft
-    aiohttp das Session-Cookie bei ``http://192.0.2.10:8000``. Mit
-    ``auto_cleanup`` trennt HA die Session beim Entladen des Eintrags selbst;
-    schließen darf die Integration sie nicht.
+    Mit ``unsafe=True`` akzeptiert aiohttp auch Cookies für IP-Adressen. Mit ``auto_cleanup``
+    trennt Home Assistant die Session beim Entladen. Die Integration darf die Session nicht
+    schließen.
     """
     verify_ssl = data.get(CONF_VERIFY_SSL, True)
     session = async_create_clientsession(
@@ -92,7 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ZoraxyConfigEntry) -> bo
     )
     await coordinator.async_config_entry_first_refresh()
 
-    # Das Server-Gerät muss existieren, bevor Proxy-Hosts darauf verweisen.
+    # Die Proxy-Hosts verweisen auf das Server-Gerät. Deshalb muss es zuerst existieren.
     server = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
@@ -116,7 +113,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZoraxyConfigEntry) -> b
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: ZoraxyConfigEntry, device
 ) -> bool:
-    """Proxy-Host-Geräte dürfen entfernt werden, sobald Zoraxy sie nicht mehr kennt."""
+    """Der Benutzer darf ein Gerät entfernen, wenn Zoraxy den Proxy-Host nicht mehr kennt."""
     data = entry.runtime_data.coordinator.data
     prefix = f"{entry.entry_id}_host_"
     for _, identifier in device.identifiers:
@@ -128,11 +125,11 @@ async def async_remove_config_entry_device(
 
 
 def _replaced_by_option(entity: er.RegistryEntry, entry_id: str) -> str | None:
-    """Welche Option über diese Entität entscheidet – und in welche Richtung.
+    """Liefert die Option, von der eine Entität abhängt.
 
-    Liefert ``"+option"``, wenn die Entität nur bei aktiver Option existiert
-    (Schalter, Button), und ``"-option"``, wenn sie dann durch einen Schalter
-    ersetzt wird (Binärsensor). ``None`` für alle übrigen Entitäten.
+    ``"+option"``: Die Entität existiert nur, wenn die Option an ist (Schalter, Button).
+    ``"-option"``: Ein Schalter ersetzt die Entität, wenn die Option an ist (Binärsensor).
+    ``None``: Die Entität hängt von keiner Option ab.
     """
     uid = entity.unique_id.removeprefix(f"{entry_id}_")
     if entity.domain == "button":
@@ -160,7 +157,6 @@ def _replaced_by_option(entity: er.RegistryEntry, entry_id: str) -> str | None:
 
 
 def _remove_replaced_entities(hass: HomeAssistant, entry: ZoraxyConfigEntry) -> None:
-    """Nach einer Optionsänderung verwaiste Schalter bzw. Binärsensoren entfernen."""
     registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
         rule = _replaced_by_option(entity, entry.entry_id)

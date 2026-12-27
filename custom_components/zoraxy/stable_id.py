@@ -1,29 +1,22 @@
-"""Entitäts-IDs ohne Bereichs-Präfix.
+"""Entitäts-IDs ohne den Namen des Bereichs.
 
-Neuere Home-Assistant-Versionen setzen neue Entitäts-IDs standardmäßig aus
-Bereich, Gerät und Entität zusammen. Für Dienst-Integrationen ergibt der
-Bereich keinen Sinn; die ID soll unabhängig davon immer gleich lauten.
-
-Home Assistant übernimmt eine ID, die die Integration vor dem Hinzufügen
-vorschlägt, ohne Bereich oder Gerätenamen davorzusetzen. Der Vorschlag wird
-erst beim Hinzufügen gebildet, weil der übersetzte Name vorher nicht bekannt
-ist. Bestehende Entitäten behalten ihre ID aus der Registry.
+Neue Versionen von Home Assistant bilden neue IDs aus Bereich, Gerät und Entität. Home Assistant
+übernimmt aber eine ID, die die Integration vorschlägt. Die Integration bildet den Vorschlag erst
+beim Hinzufügen, weil vorher der übersetzte Name fehlt. Bestehende Entitäten behalten ihre ID.
 """
 
 from __future__ import annotations
 
 try:
-    # Ab Home Assistant 2026.12 ist der Sentinel ``Undefined``; ``UNDEFINED``
-    # gibt es nur noch als veralteten Alias in ``helpers.typing`` (bis 2027.12),
-    # aus ``helpers.entity`` gar nicht mehr.
+    # Home Assistant 2026.12 ersetzt ``UNDEFINED`` durch ``Undefined``.
     from homeassistant.helpers.typing import Undefined as _UNDEFINED
-except ImportError:  # Home Assistant vor 2026.12
+except ImportError:
     from homeassistant.helpers.typing import UNDEFINED as _UNDEFINED
 from homeassistant.util import slugify
 
 
 class StableEntityIdMixin:
-    """Schlägt ``<domain>.<gerät>_<name>`` als Entitäts-ID vor."""
+    """Schlägt die ID ``<domain>.<gerät>_<name>`` vor."""
 
     _id_prefix: str = ""
     _assigned_entity_id: str | None = None

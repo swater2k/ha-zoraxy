@@ -1,5 +1,3 @@
-"""Config-, Reauth-, Reconfigure- und Options-Flow."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -44,7 +42,7 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
-# Hassfest verbietet URLs in Übersetzungen – das Beispiel kommt als Platzhalter.
+# Hassfest erlaubt keine URLs in Übersetzungen. Deshalb ist das Beispiel ein Platzhalter.
 PLACEHOLDERS = {"example_url": "http://192.168.1.10:8000"}
 
 
@@ -73,8 +71,8 @@ def _normalize(user_input: Mapping[str, Any]) -> dict[str, Any]:
 async def validate_input(
     hass: HomeAssistant, data: dict[str, Any]
 ) -> tuple[dict[str, str], str | None]:
-    """Anmelden und die Host-ID lesen; liefert (Fehler, eindeutige ID)."""
-    # Kurzlebige Session nur für den Test; detach() statt close() (HA-Vorgabe).
+    """Liefert (Fehler, eindeutige ID)."""
+    # Home Assistant verlangt detach() statt close().
     client, session = build_client(hass, data, auto_cleanup=False)
     try:
         await client.login()

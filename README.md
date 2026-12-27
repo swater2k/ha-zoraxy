@@ -9,29 +9,34 @@
   <a href="https://github.com/swater2k/ha-zoraxy/releases"><img src="https://img.shields.io/github/v/release/swater2k/ha-zoraxy" alt="Release"></a>
 </p>
 
-A custom integration for the [Zoraxy](https://github.com/tobychui/zoraxy) reverse proxy: proxy hosts with upstream status, latency and availability, traffic statistics, certificates and access rules — plus optional control of hosts, the proxy, access rules, stream proxies, redirects and certificate renewal.
+A custom integration for the [Zoraxy](https://github.com/tobychui/zoraxy) reverse proxy. It shows proxy hosts with upstream status, latency and availability. It also shows traffic statistics, certificates and access rules. As an option, it can control hosts, the proxy, access rules, stream proxies, redirects and certificate renewal.
 
 > [!NOTE]
 > Community project, not affiliated with the Zoraxy project.
 
 ## How it connects
 
-Zoraxy has no token-based API. The integration talks to the same internal API as the web interface: it loads the login page for the CSRF token, signs in with username and password and keeps the session cookie. When the session expires or Zoraxy restarts, it signs in again automatically. If that sign-in fails because of the session or the CSRF token (Zoraxy renews its CSRF cookie every 12 hours), it discards its cookies and retries once; if it still fails, the entities are unavailable until the next poll. Home Assistant only asks you to sign in again when Zoraxy actually rejects the username or password.
+Zoraxy has no API with tokens. The integration uses the same internal API as the web interface. It signs in with username and password and keeps the session cookie. If the session ends or Zoraxy starts again, the integration signs in again automatically.
+
+The CSRF cookie of Zoraxy is valid for 12 hours. If a sign-in fails because of the session or the CSRF token, the integration deletes its cookies and tries one more time. If this also fails, the entities are unavailable until the next poll. Home Assistant asks for new credentials only if Zoraxy rejects the username or the password.
 
 This has two consequences:
 
 - The integration uses a **Zoraxy admin account**. Zoraxy has no restricted roles.
-- The internal API is not a stable public interface. A Zoraxy update can change it; the integration then reports an error instead of wrong values.
+- The internal API is not a stable public interface. A Zoraxy update can change it. The integration then reports an error and does not show incorrect values.
 
 ## Features
 
-- **Proxy hosts**: one device per host with upstream online status, latency and availability from Zoraxy's uptime monitor, upstream address and enabled state
+- **Proxy hosts**: one device for each host with online status, latency, availability, upstream address and enabled state. The data comes from the uptime monitor of Zoraxy.
 - **Traffic**: requests, errors and unique visitors today, received and sent data, active connections
 - **Certificates**: expiry date per certificate, expired certificates
 - **Access rules**: blacklist and whitelist state with the listed IP addresses and countries
 - **System**: version, start time, CPU, memory and disk usage
-- **Optional control**, each turned on separately: switches for proxy hosts, the whole proxy, blacklist and whitelist, stream proxies and redirects, a button to renew certificates and actions to block and unblock IP addresses
-- Fully local polling; the large uptime history is read less often than the rest
+- **Optional control**. You turn on each function separately:
+  - switches for proxy hosts, the full proxy, blacklist, whitelist, stream proxies and redirects
+  - a button to renew certificates
+  - actions to block and unblock IP addresses
+- Fully local polling. The integration reads the large uptime history less frequently.
 
 ## Requirements
 
@@ -51,13 +56,13 @@ Manual alternative: copy `custom_components/zoraxy` into your `custom_components
 
 | Field | Default | Description |
 |---|---|---|
-| Zoraxy URL | – | Address of the web interface, for example `http://192.168.1.10:8000`. Without a scheme, `http` and port `8000` are assumed. |
+| Zoraxy URL | – | Address of the web interface, for example `http://192.168.1.10:8000`. Without a scheme, the integration uses `http` and port `8000`. |
 | Username / password | – | Zoraxy admin account |
 | Verify SSL certificate | on | Only relevant for `https` |
 
 Use the **internal address** of the web interface. A domain that is itself proxied through Zoraxy or protected by forward auth will not work.
 
-The Zoraxy host ID is used as unique ID, so a changed IP address can be fixed with **Reconfigure** without losing entities.
+The unique ID is the Zoraxy host ID. If the IP address changes, use **Reconfigure**. The entities stay the same.
 
 ### Options
 
@@ -74,7 +79,7 @@ The Zoraxy host ID is used as unique ID, so a changed IP address can be fixed wi
 
 ## Entities
 
-Entities marked ✗ are disabled by default.
+By default, entities with ✗ are off.
 
 ### Zoraxy
 
@@ -85,8 +90,8 @@ Entities marked ✗ are disabled by default.
 | Successful requests today | sensor | ✗ |
 | Received today, sent today | sensor (data size) | ✓ |
 | Active connections, proxy hosts, expired certificates | sensor | ✓ |
-| Certificate *domain* — expiry, remaining days as attribute | sensor (timestamp) | ✓ |
-| Blacklist / whitelist *rule* — IPs and countries as attributes | binary sensor (diagnostic), switch with control option | ✓ |
+| Certificate *domain*: expiry, remaining days as attribute | sensor (timestamp) | ✓ |
+| Blacklist / whitelist *rule*: IPs and countries as attributes | binary sensor (diagnostic), switch with control option | ✓ |
 | Stream *name*, redirect *url* | binary sensor, switch with control option | ✓ |
 | Version, started, CPU, memory, disk usage | sensor (diagnostic) | ✓ |
 | Reverse proxy | switch | only with control option |
@@ -96,7 +101,7 @@ Entities marked ✗ are disabled by default.
 
 | Entity | Type | Default |
 |---|---|---|
-| Upstream online — unavailable for disabled hosts or when the monitor is off | binary sensor (connectivity) | ✓ |
+| Upstream online: unavailable for disabled hosts or when the monitor is off | binary sensor (connectivity) | ✓ |
 | Enabled | binary sensor, switch with control option | ✓ |
 | Latency, availability over the returned history | sensor | ✓ |
 | Upstream | sensor (diagnostic) | ✓ |
@@ -111,7 +116,7 @@ Both need the option **Control: access rules**.
 | `zoraxy.block_ip` | Add an IP address or CIDR range to the blacklist of an access rule (default `default`), with an optional comment |
 | `zoraxy.unblock_ip` | Remove it again |
 
-The blacklist of the rule has to be enabled for a block to take effect.
+A block has an effect only if the blacklist of the rule is on.
 
 ```yaml
 action: zoraxy.block_ip
@@ -127,10 +132,10 @@ data:
 
 ## Troubleshooting
 
-- **"Zoraxy not reachable"**: check address and port, and that the address points to the web interface itself and not to a proxied domain.
+- **"Zoraxy not reachable"**: check the address and the port. The address must be the web interface, not a domain behind the proxy.
 - **"Username or password rejected"**: check the credentials by signing in to the web interface.
-- **Upstream online is unavailable**: the host is disabled, its uptime monitor is turned off in Zoraxy, or the first check has not run yet.
-- **Diagnostics**: Settings → Devices & services → Zoraxy → ⋮ → Download diagnostics. URL, credentials and IP lists are redacted.
+- **Upstream online is unavailable**: the host is disabled, or its uptime monitor is off in Zoraxy. It is also possible that Zoraxy did not do the first check.
+- **Diagnostics**: Settings → Devices & services → Zoraxy → ⋮ → Download diagnostics. The file does not contain the URL, the credentials or the IP lists.
 
 ```yaml
 logger:

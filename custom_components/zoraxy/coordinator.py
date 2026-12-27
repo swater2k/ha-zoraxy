@@ -1,5 +1,3 @@
-"""DataUpdateCoordinator für Zoraxy."""
-
 from __future__ import annotations
 
 import asyncio
@@ -30,7 +28,7 @@ T = TypeVar("T")
 
 
 def parse_zoraxy_time(value: Any) -> datetime | None:
-    """Zoraxy liefert ``2026-11-05 11:53:26`` ohne Zeitzone – das ist UTC."""
+    """Zoraxy liefert ``2026-11-05 11:53:26`` ohne Zeitzone. Die Zeit ist UTC."""
     if not value or not isinstance(value, str):
         return None
     parsed = dt_util.parse_datetime(value.replace(" ", "T", 1))
@@ -41,8 +39,6 @@ def parse_zoraxy_time(value: Any) -> datetime | None:
 
 @dataclass(slots=True)
 class UptimeData:
-    """Letzte Prüfung und Kennzahlen über den gelieferten Verlauf."""
-
     online: bool | None
     latency: int | None
     status_code: int | None
@@ -94,7 +90,7 @@ def summarize_uptime(entries: list[dict[str, Any]]) -> UptimeData:
 
 
 class ZoraxyCoordinator(DataUpdateCoordinator[ZoraxyData]):
-    """Liest Zoraxy; teure Endpunkte werden seltener abgefragt."""
+    """Fragt große Endpunkte seltener ab."""
 
     config_entry: ConfigEntry
 
@@ -127,7 +123,7 @@ class ZoraxyCoordinator(DataUpdateCoordinator[ZoraxyData]):
         try:
             return await call
         except ZoraxyNotFoundError:
-            _LOGGER.info("Zoraxy kennt %s nicht, Bereich wird ausgelassen", feature)
+            _LOGGER.info("Zoraxy kennt %s nicht. Dieser Bereich fehlt.", feature)
             self.unsupported.add(feature)
         return None
 
@@ -155,7 +151,8 @@ class ZoraxyCoordinator(DataUpdateCoordinator[ZoraxyData]):
                 self._optional("expired", self.client.expired_domains()),
             )
             if overview is None:
-                # Ältere Zoraxy-Versionen ohne Übersicht: nur die Tageszähler.
+                # Ältere Versionen von Zoraxy haben keine Übersicht. Dann gibt es nur die
+                # Tageszähler.
                 summary = await self._optional("summary", self.client.summary())
                 if summary is not None:
                     overview = {

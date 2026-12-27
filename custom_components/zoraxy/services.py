@@ -1,5 +1,3 @@
-"""Aktionen zum Sperren und Entsperren von IP-Adressen."""
-
 from __future__ import annotations
 
 import ipaddress

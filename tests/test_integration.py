@@ -1,5 +1,3 @@
-"""Setup, Entitäten, Session-Handling, Steuerung und Config-Flow."""
-
 from __future__ import annotations
 
 import json
@@ -38,17 +36,11 @@ def _calls(aioclient_mock: AiohttpClientMocker, path: str) -> list:
     return [c for c in aioclient_mock.mock_calls if c[1].path == path]
 
 
-# --------------------------------------------------------------------------- #
-# Entitäten                                                                    #
-# --------------------------------------------------------------------------- #
-
-
 async def test_entities(hass: HomeAssistant, config_entry, aioclient_mock) -> None:
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
     assert config_entry.state is ConfigEntryState.LOADED
 
-    # Server
     assert hass.states.get("binary_sensor.zoraxy_proxy_running").state == "on"
     assert hass.states.get("sensor.zoraxy_requests_today").state == "1234"
     assert hass.states.get("sensor.zoraxy_errors_today").state == "12"
@@ -58,7 +50,7 @@ async def test_entities(hass: HomeAssistant, config_entry, aioclient_mock) -> No
     assert hass.states.get("sensor.zoraxy_version").state == "3.3.5"
     assert hass.states.get("sensor.zoraxy_expired_certificates").state == "0"
     received = hass.states.get("sensor.zoraxy_received_today")
-    assert float(received.state) == pytest.approx(52.4, abs=0.1)  # MB
+    assert float(received.state) == pytest.approx(52.4, abs=0.1)
     assert hass.states.get("sensor.zoraxy_memory_usage").state == "6.4"
 
     cert = hass.states.get("sensor.zoraxy_certificate_example_com")
@@ -66,18 +58,16 @@ async def test_entities(hass: HomeAssistant, config_entry, aioclient_mock) -> No
     assert cert.attributes["remaining_days"] == 38
     assert hass.states.get("binary_sensor.zoraxy_blacklist_default").state == "off"
 
-    # Proxy-Host mit Uptime-Daten
     assert hass.states.get("binary_sensor.adguard_example_net_upstream_online").state == "on"
     assert hass.states.get("binary_sensor.adguard_example_net_enabled").state == "on"
     assert hass.states.get("sensor.adguard_example_net_upstream").state == "192.0.2.84:443"
     assert hass.states.get("sensor.adguard_example_net_availability").state == "100.0"
     assert hass.states.get("sensor.pbs_example_net_availability").state == "91.7"
 
-    # Deaktivierter Host: kein Monitor, daher nicht verfügbar statt „offline“
+    # Ein deaktivierter Host hat keinen Monitor. Deshalb ist der Sensor nicht verfügbar.
     assert hass.states.get("binary_sensor.auth_example_com_enabled").state == "off"
     assert hass.states.get("binary_sensor.auth_example_com_upstream_online").state == "unavailable"
 
-    # ohne Optionen keine Steuerung
     assert not hass.states.async_entity_ids("switch")
     assert not hass.states.async_entity_ids("button")
 
@@ -88,7 +78,7 @@ async def test_login_uses_csrf_token(hass: HomeAssistant, config_entry, aioclien
     ((_, _, data, headers),) = _calls(aioclient_mock, "/api/auth/login")
     assert data == {"username": "admin", "password": "secret"}
     assert headers["X-CSRF-Token"] == "csrf-123"
-    # GETs brauchen keinen Token, POSTs schon
+    # Nur POST-Anfragen brauchen einen Token.
     ((_, _, _, list_headers),) = _calls(aioclient_mock, "/api/proxy/list")[:1]
     assert list_headers["X-CSRF-Token"] == "csrf-123"
 
@@ -109,7 +99,7 @@ async def test_session_expiry_relogin(hass: HomeAssistant, config_entry, aioclie
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
 
-    # Nächster Abruf: erste Antwort ist die Umleitung auf die Login-Seite.
+    # Die erste Antwort ist die Umleitung auf die Login-Seite.
     mock_api(aioclient_mock)
     answers = iter([307, 200])
 
@@ -131,7 +121,6 @@ async def test_session_expiry_relogin(hass: HomeAssistant, config_entry, aioclie
 
 
 def _replace(aioclient_mock: AiohttpClientMocker, method: str, path: str, side_effect) -> None:
-    """Ersetzt die Antwort eines Endpunkts durch eine Funktion."""
     aioclient_mock._mocks = [
         m
         for m in aioclient_mock._mocks
@@ -142,7 +131,7 @@ def _replace(aioclient_mock: AiohttpClientMocker, method: str, path: str, side_e
 
 
 def _login_answers(statuses):
-    """Login-Antworten nacheinander: Statuscode oder "OK"."""
+    """Jede Antwort ist ein Statuscode oder "OK"."""
     answers = iter(statuses)
 
     async def _login(method, url, data):
@@ -169,7 +158,6 @@ def _overview_answers(statuses):
 async def test_relogin_csrf_rejected_retries_with_fresh_cookies(
     hass: HomeAssistant, config_entry, aioclient_mock, caplog
 ) -> None:
-    """Abgelaufenes CSRF-Cookie: erster Login 403, zweiter mit frischen Cookies klappt."""
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
 
@@ -190,7 +178,6 @@ async def test_relogin_csrf_rejected_retries_with_fresh_cookies(
 async def test_relogin_csrf_rejected_twice_is_temporary(
     hass: HomeAssistant, config_entry, aioclient_mock, caplog
 ) -> None:
-    """Login scheitert dauerhaft an CSRF: Abruf schlägt fehl, aber kein Reauth."""
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
 
@@ -204,9 +191,8 @@ async def test_relogin_csrf_rejected_twice_is_temporary(
     assert not [
         f for f in hass.config_entries.flow.async_progress() if f["context"]["source"] == "reauth"
     ]
-    assert "Zugangsdaten nicht abgelehnt" in caplog.text
+    assert "Die Zugangsdaten sind nicht die Ursache" in caplog.text
 
-    # Beim nächsten Abruf klappt es wieder, ohne Zutun.
     mock_api(aioclient_mock)
     await _refresh(hass, config_entry)
     assert config_entry.runtime_data.coordinator.last_update_success
@@ -216,7 +202,6 @@ async def test_relogin_csrf_rejected_twice_is_temporary(
 async def test_session_rejected_after_login_is_temporary(
     hass: HomeAssistant, config_entry, aioclient_mock
 ) -> None:
-    """Login klappt, die Anfrage wird trotzdem abgewiesen: kein Reauth."""
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
 
@@ -271,11 +256,6 @@ async def test_removed_host_removes_device(
     assert hass.states.get("sensor.pbs_example_net_availability") is None
 
 
-# --------------------------------------------------------------------------- #
-# Steuerung                                                                    #
-# --------------------------------------------------------------------------- #
-
-
 @pytest.mark.parametrize("options", [{"control_hosts": True, "control_proxy": True}])
 async def test_host_and_proxy_switches(hass: HomeAssistant, config_entry, aioclient_mock) -> None:
     mock_api(aioclient_mock)
@@ -283,7 +263,6 @@ async def test_host_and_proxy_switches(hass: HomeAssistant, config_entry, aiocli
     host = "switch.adguard_example_net_enabled"
     assert hass.states.get(host).state == "on"
     assert hass.states.get("switch.zoraxy_reverse_proxy").state == "on"
-    # Mit Schalter entfällt der Binärsensor für „Aktiv“.
     assert hass.states.get("binary_sensor.adguard_example_net_enabled") is None
 
     mock_api(aioclient_mock)
@@ -352,11 +331,6 @@ async def test_unload(hass: HomeAssistant, config_entry, aioclient_mock) -> None
     await _setup(hass, config_entry)
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
-
-
-# --------------------------------------------------------------------------- #
-# Config-Flow                                                                  #
-# --------------------------------------------------------------------------- #
 
 
 async def test_user_flow(hass: HomeAssistant, aioclient_mock) -> None:
@@ -428,7 +402,6 @@ def test_normalize_url() -> None:
 async def test_option_change_removes_replaced_entities(
     hass: HomeAssistant, config_entry, aioclient_mock
 ) -> None:
-    """Steuerung an: Binärsensor „Aktiv“ weicht dem Schalter – und umgekehrt."""
     mock_api(aioclient_mock)
     await _setup(hass, config_entry)
     registry = er.async_get(hass)
@@ -448,7 +421,6 @@ async def test_option_change_removes_replaced_entities(
 
 
 async def test_entity_ids_ignore_area(hass: HomeAssistant, config_entry, aioclient_mock) -> None:
-    """Neue Entitäten bekommen kein Bereichs-Präfix, auch wenn das Gerät einen Bereich hat."""
     from homeassistant.helpers import area_registry as ar
 
     mock_api(aioclient_mock)

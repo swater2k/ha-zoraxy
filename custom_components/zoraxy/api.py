@@ -1,16 +1,13 @@
 """Client für die interne API von Zoraxy.
 
-Zoraxy hat keine Token-API. Die Weboberfläche meldet sich per Session-Cookie
-an und schickt bei jedem POST den CSRF-Token aus ``login.html`` mit – genau
-das macht dieser Client auch. Läuft die Session ab, leitet Zoraxy auf die
-Login-Seite um; der Client meldet sich dann einmal neu an und wiederholt.
+Zoraxy hat keine Token-API. Der Client meldet sich wie die Weboberfläche mit einem Session-Cookie
+an. Jeder POST enthält den CSRF-Token aus ``login.html``. Wenn die Session abläuft, leitet Zoraxy
+auf die Login-Seite um. Der Client meldet sich dann einmal neu an und wiederholt die Anfrage.
 
-Nur wenn Zoraxy die Zugangsdaten ausdrücklich ablehnt (Antwort mit
-Fehlertext), gilt das als ``ZoraxyAuthError`` und HA fordert eine neue
-Anmeldung an. Scheitert der Login an Sitzung oder CSRF-Token (403, 401,
-Umleitung), ist das ein vorübergehender Fehler: Cookies verwerfen, einmal neu
-versuchen, sonst ``ZoraxyConnectionError``. Zoraxy legt das CSRF-Cookie fest
-für 12 Stunden an; danach passt ein gespeicherter Token nicht mehr.
+Nur eine Antwort mit Fehlertext bedeutet falsche Zugangsdaten (``ZoraxyAuthError``). Dann verlangt
+Home Assistant eine neue Anmeldung. Ein Fehler bei Session oder CSRF-Token (401, 403, Umleitung)
+ist vorübergehend. Der Client löscht dann die Cookies und versucht es einmal neu. Das CSRF-Cookie
+von Zoraxy gilt nur 12 Stunden.
 """
 
 from __future__ import annotations
@@ -31,27 +28,27 @@ _REDIRECTS = {301, 302, 303, 307, 308}
 
 
 class ZoraxyError(Exception):
-    """Basisfehler."""
+    pass
 
 
 class ZoraxyConnectionError(ZoraxyError):
-    """Nicht erreichbar oder keine Zoraxy-Antwort."""
+    pass
 
 
 class ZoraxyAuthError(ZoraxyError):
-    """Anmeldung abgelehnt."""
+    pass
 
 
 class ZoraxyRequestError(ZoraxyError):
-    """Zoraxy hat die Anfrage mit einer Fehlermeldung beantwortet."""
+    pass
 
 
 class ZoraxyNotFoundError(ZoraxyError):
-    """Endpunkt fehlt in dieser Zoraxy-Version."""
+    pass
 
 
 class _SessionExpired(Exception):
-    """Intern: neu anmelden und wiederholen."""
+    """Nur intern. Der Client meldet sich neu an und wiederholt die Anfrage."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -59,7 +56,7 @@ class _SessionExpired(Exception):
 
 
 def normalize_url(url: str, default_port: int = 8000) -> str:
-    """``192.0.2.10`` → ``http://192.0.2.10:8000``; Pfad und Slash entfallen."""
+    """``192.0.2.10`` → ``http://192.0.2.10:8000``. Pfad und Schrägstrich entfallen."""
     url = url.strip()
     if "://" not in url:
         url = f"http://{url}"
@@ -71,8 +68,6 @@ def normalize_url(url: str, default_port: int = 8000) -> str:
 
 
 class ZoraxyClient:
-    """Dünne Hülle um die Endpunkte, die die Integration braucht."""
-
     def __init__(
         self,
         session: aiohttp.ClientSession,
@@ -88,15 +83,13 @@ class ZoraxyClient:
         self._ssl = None if verify_ssl else False
         self._token: str | None = None
 
-    # --- Anmeldung ----------------------------------------------------- #
-
     async def login(self) -> None:
-        """Anmelden; bei Problemen mit Sitzung oder CSRF einmal mit frischen Cookies."""
+        """Versucht es bei einem Fehler mit Session oder CSRF-Token einmal mit neuen Cookies."""
         try:
             await self._login_once()
         except _SessionExpired as err:
             _LOGGER.warning(
-                "Zoraxy-Login nicht angenommen (%s), neuer Versuch mit frischen Cookies",
+                "Zoraxy hat den Login nicht akzeptiert (%s). Neuer Versuch mit neuen Cookies",
                 err.reason,
             )
             self._session.cookie_jar.clear()
@@ -106,7 +99,8 @@ class ZoraxyClient:
             except _SessionExpired as err2:
                 self._token = None
                 raise ZoraxyConnectionError(
-                    f"Login nicht möglich: {err2.reason} (Zugangsdaten nicht abgelehnt)"
+                    f"Der Login ist nicht möglich: {err2.reason} (Die Zugangsdaten sind nicht "
+                    "die Ursache)"
                 ) from err2
 
     async def _login_once(self) -> None:
@@ -119,7 +113,7 @@ class ZoraxyClient:
             raise ZoraxyConnectionError(f"login.html: {err}") from err
         match = _TOKEN_RE.search(page)
         if match is None:
-            raise ZoraxyConnectionError("Keine Zoraxy-Anmeldeseite (CSRF-Token fehlt)")
+            raise ZoraxyConnectionError("Das ist keine Anmeldeseite von Zoraxy (CSRF-Token fehlt)")
         self._token = match.group(1)
         try:
             result = await self._send(
@@ -164,8 +158,8 @@ class ZoraxyClient:
         if status in _REDIRECTS or status == 401:
             raise _SessionExpired(f"{method} {path}: HTTP {status}")
         if status == 403:
-            # Ungültiger CSRF-Token – nach Ablauf des CSRF-Cookies (12 h)
-            # oder einem Neustart von Zoraxy.
+            # Der CSRF-Token ist ungültig: Das Cookie ist abgelaufen (12 h) oder Zoraxy hat neu
+            # gestartet.
             raise _SessionExpired(f"{method} {path}: HTTP 403")
         if status == 404:
             raise ZoraxyNotFoundError(f"{path} nicht gefunden")
@@ -175,7 +169,7 @@ class ZoraxyClient:
         if not text:
             return None
         if text.startswith("<"):
-            # HTML statt JSON: Zoraxy hat die Login-Seite ausgeliefert.
+            # HTML statt JSON bedeutet: Zoraxy hat die Login-Seite gesendet.
             raise _SessionExpired(f"{method} {path}: Login-Seite statt JSON")
         try:
             result = json.loads(text)
@@ -201,12 +195,11 @@ class ZoraxyClient:
         try:
             return await self._send(method, path, data, params)
         except _SessionExpired as err:
-            # Der Login hat geklappt, also stimmen die Zugangsdaten: kein Reauth.
+            # Der Login war erfolgreich. Die Zugangsdaten sind also richtig, und ein Reauth ist
+            # falsch.
             raise ZoraxyConnectionError(
-                f"{path}: Sitzung wird nach Neuanmeldung nicht akzeptiert ({err.reason})"
+                f"{path}: Zoraxy akzeptiert die neue Sitzung nicht ({err.reason})"
             ) from err
-
-    # --- Lesen ------------------------------------------------------------ #
 
     async def status(self) -> dict[str, Any]:
         return await self._request("GET", "/api/proxy/status")
@@ -242,8 +235,6 @@ class ZoraxyClient:
     async def access_rules(self) -> list[dict[str, Any]]:
         return await self._request("GET", "/api/access/list") or []
 
-    # --- Schreiben ---------------------------------------------------------- #
-
     async def set_host_enabled(self, domain: str, enabled: bool) -> None:
         await self._request("POST", "/api/proxy/toggle", {"ep": domain, "enable": _bool(enabled)})
 
@@ -261,7 +252,7 @@ class ZoraxyClient:
         )
 
     async def blacklist_ip(self, rule_id: str, ip: str, comment: str = "") -> None:
-        # Zoraxy liest den Kommentar aus der Query, id und ip aus dem Formular.
+        # Zoraxy liest den Kommentar aus der Query, aber id und ip aus dem Formular.
         await self._request(
             "POST",
             "/api/blacklist/ip/add",

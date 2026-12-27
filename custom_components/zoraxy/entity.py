@@ -1,5 +1,3 @@
-"""Basis-Entitäten und Helfer für dynamisch auftauchende Objekte."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -19,8 +17,7 @@ from .stable_id import StableEntityIdMixin
 if TYPE_CHECKING:
     from . import ZoraxyConfigEntry
 
-# HA 2026.8 ersetzt DeviceInfo["via_device"] durch "via_device_id"; ältere
-# Versionen kennen nur den alten Schlüssel.
+# Home Assistant 2026.8 ersetzt "via_device" durch "via_device_id".
 _HAS_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
 
 
@@ -31,7 +28,7 @@ def host_device_id(entry_id: str, domain: str) -> str:
 def find_device(
     registry: dr.DeviceRegistry, identifier: str, entry_id: str
 ) -> dr.DeviceEntry | None:
-    """Gerät dieses Eintrags suchen – mit der neuen API ab HA 2026.9, sonst der alten."""
+    """Home Assistant 2026.9 hat dafür eine neue API."""
     if hasattr(registry, "async_get_device_by_identifier"):
         return registry.async_get_device_by_identifier((DOMAIN, identifier), entry_id)
     return registry.async_get_device(identifiers={(DOMAIN, identifier)})
@@ -44,8 +41,6 @@ def _via_server(entry: ZoraxyConfigEntry) -> dict[str, Any]:
 
 
 class ZoraxyEntity(StableEntityIdMixin, CoordinatorEntity[ZoraxyCoordinator]):
-    """Entität am Server-Gerät."""
-
     _attr_has_entity_name = True
 
     def __init__(self, coordinator: ZoraxyCoordinator, entry: ZoraxyConfigEntry, key: str) -> None:
@@ -57,8 +52,6 @@ class ZoraxyEntity(StableEntityIdMixin, CoordinatorEntity[ZoraxyCoordinator]):
 
 
 class ZoraxyHostEntity(StableEntityIdMixin, CoordinatorEntity[ZoraxyCoordinator]):
-    """Entität an einem Proxy-Host-Gerät."""
-
     _attr_has_entity_name = True
 
     def __init__(
@@ -99,7 +92,7 @@ def track_items(
     get_ids: Callable[[ZoraxyData], Iterable[str]],
     create: Callable[[str], list[Entity]],
 ) -> None:
-    """Legt Entitäten für neue Objekte an und räumt verschwundene auf."""
+    """Fügt Entitäten für neue Objekte hinzu und entfernt Entitäten für fehlende Objekte."""
     known: dict[str, list[Entity]] = {}
 
     @callback
@@ -126,7 +119,6 @@ def track_items(
 
 @callback
 def remove_stale_host_devices(coordinator: ZoraxyCoordinator, entry: ZoraxyConfigEntry) -> None:
-    """Geräte gelöschter Proxy-Hosts nach jedem Abruf entfernen."""
     registry = dr.async_get(coordinator.hass)
     prefix = f"{entry.entry_id}_host_"
 

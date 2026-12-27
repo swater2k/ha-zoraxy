@@ -1,1 +1,0 @@
-"""Tests der Zoraxy-Integration."""

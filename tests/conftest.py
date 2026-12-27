@@ -1,5 +1,3 @@
-"""Pytest-Setup."""
-
 from __future__ import annotations
 
 import json
@@ -46,7 +44,6 @@ def mock_api(
     status: dict[str, int] | None = None,
     login_result: Any = "OK",
 ) -> None:
-    """Registriert Login und alle Lese-Endpunkte; Schlüssel sind Pfade."""
     aioclient_mock.clear_requests()
     overrides = overrides or {}
     status = status or {}

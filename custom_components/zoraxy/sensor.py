@@ -1,5 +1,3 @@
-"""Sensoren."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -41,7 +39,7 @@ def _started(data: ZoraxyData) -> datetime | None:
     seconds = (data.overview or {}).get("SystemUptime")
     if not isinstance(seconds, int | float):
         return None
-    # Auf volle Minuten runden, damit der Zeitstempel nicht bei jedem Abruf springt.
+    # Ohne Rundung ändert sich der Zeitstempel bei jedem Abruf.
     started = data.fetched_at - timedelta(seconds=seconds)
     return started.replace(second=0, microsecond=0)
 
@@ -227,8 +225,6 @@ class ServerSensor(ZoraxyEntity, SensorEntity):
 
 
 class CertificateSensor(ZoraxyEntity, SensorEntity):
-    """Ablaufdatum eines Zertifikats im Zoraxy-Zertifikatsspeicher."""
-
     _attr_translation_key = "certificate"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
